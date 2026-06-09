@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CMA Part 2 — Study Calendar (Sep 2026)</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#171f2e; --panel2:#1e2839; --ink:#e8edf5; --muted:#93a0b5;
+    --line:#2a3447;
+    --p1:#3b82f6; --p1b:#1d3a66;   /* Phase 1 blue */
+    --p2:#8b5cf6; --p2b:#3a2a66;   /* Phase 2 purple */
+    --p3:#f59e0b; --p3b:#5c3f12;   /* Phase 3 amber */
+    --ok:#22c55e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.45}
+  header{padding:24px 20px 8px;max-width:1100px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:24px;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:16px}
+  .sub b{color:var(--p3)}
+  .progwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:8px}
+  .progtop{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin-bottom:8px}
+  .progtop .pct{font-size:22px;font-weight:700}
+  .bar{height:10px;background:#0b1018;border-radius:999px;overflow:hidden}
+  .bar>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--p1),var(--p2),var(--ok));transition:width .35s ease}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px;color:var(--muted);
+    max-width:1100px;margin:6px auto 0;padding:0 20px}
+  .legend .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .legend .spacer{flex:1}
+  button.reset{background:var(--panel2);color:var(--muted);border:1px solid var(--line);
+    border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
+  button.reset:hover{color:var(--ink);border-color:var(--muted)}
+  main{max-width:1100px;margin:0 auto;padding:16px 20px 60px}
+  .month{margin-top:26px}
+  .month h2{font-size:17px;margin:0 0 10px;color:var(--ink);font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+  .wd{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;text-align:center;padding-bottom:2px}
+  .cell{min-height:78px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
+    padding:7px 8px;position:relative;font-size:12px}
+  .cell.empty{background:transparent;border:none}
+  .cell.weekend{background:#121826;opacity:.45}
+  .cell .dnum{font-size:12px;color:var(--muted);font-weight:600}
+  .cell.study{cursor:pointer;border-color:transparent}
+  .cell.study:hover{outline:2px solid rgba(255,255,255,.18)}
+  .cell.p1{background:var(--p1b)} .cell.p2{background:var(--p2b)} .cell.p3{background:var(--p3b)}
+  .cell .topic{margin-top:3px;color:var(--ink);font-weight:600;font-size:11.5px;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .cell .mini{position:absolute;bottom:6px;left:8px;right:8px;height:4px;background:rgba(0,0,0,.35);border-radius:999px;overflow:hidden}
+  .cell .mini>span{display:block;height:100%;width:0;background:var(--ok)}
+  .cell .done{position:absolute;top:6px;right:7px;color:var(--ok);font-weight:700;font-size:13px;display:none}
+  .cell.complete .done{display:block}
+  .cell.complete{outline:2px solid var(--ok)}
+
+  /* modal */
+  .ovl{position:fixed;inset:0;background:rgba(4,8,15,.66);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow:auto}
+  .ovl.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:560px;width:100%;padding:22px 22px 18px}
+  .modal .mphase{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+  .modal h3{margin:6px 0 2px;font-size:20px}
+  .modal .mdate{color:var(--muted);font-size:13px;margin-bottom:14px}
+  .task{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+  .task input{width:20px;height:20px;margin-top:1px;accent-color:var(--ok);cursor:pointer;flex:none}
+  .task label{cursor:pointer;font-size:14.5px}
+  .task.checked label{color:var(--muted);text-decoration:line-through}
+  .mclose{margin-top:16px;display:flex;justify-content:space-between;align-items:center}
+  .mclose .mc-prog{font-size:13px;color:var(--muted)}
+  .mclose button{background:var(--p1);color:#fff;border:none;border-radius:9px;padding:9px 18px;font-size:14px;cursor:pointer}
+  .mclose button:hover{filter:brightness(1.08)}
+  .foot{max-width:1100px;margin:30px auto 0;padding:0 20px;color:var(--muted);font-size:12.5px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>CMA Part 2 — Study Calendar</h1>
+  <div class="sub">Target window: <b>September / October 2026</b> &nbsp;•&nbsp; First window where Case-Based Questions (CBQs) fully replace essays. Mon–Fri study days.</div>
+  <div class="progwrap">
+    <div class="progtop"><span id="progText">0 of 0 tasks complete</span><span class="pct" id="progPct">0%</span></div>
+    <div class="bar"><span id="progFill"></span></div>
+  </div>
+</header>
+<div class="legend">
+  <span><span class="dot" style="background:var(--p1)"></span>Phase 1 · Rebuild &amp; Solidify</span>
+  <span><span class="dot" style="background:var(--p2)"></span>Phase 2 · Integration + CBQ</span>
+  <span><span class="dot" style="background:var(--p3)"></span>Phase 3 · Exam Simulation</span>
+  <span class="spacer"></span>
+  <button class="reset" id="resetBtn">Reset progress</button>
+</div>
+
+<main id="months"></main>
+
+<div class="foot">
+  Click any colored day to open its checklist. Progress saves automatically in this browser. &nbsp;
+  Passing score is 360/500; you must score ≥50% on the 100 MCQs to unlock the 2 CBQs (25% of score).
+</div>
+
+<div class="ovl" id="ovl">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+/* ---------- Study schedule data ---------- */
+const WEEKS = [
+ {phase:1,days:[
+  {date:"2026-06-09",topic:"Decision Analysis — CVP Basics",tasks:["Re-read CVP & contribution-margin notes","40 MCQs: contribution margin & CM ratio","Dissect every wrong answer — note the *why*","Formula drill: CM/unit, CM ratio, variable-cost ratio"]},
+  {date:"2026-06-10",topic:"Decision Analysis — Break-even",tasks:["40 MCQs: break-even units & dollars","Practice break-even with multiple products (weighted CM)","Review wrong answers","Formula drill: BE units = FC/CMu · BE$ = FC/CM ratio"]},
+  {date:"2026-06-11",topic:"Decision Analysis — Target Profit",tasks:["40 MCQs: target profit (pre-tax & after-tax)","Work 5 after-tax target-profit problems by hand","Review wrong answers","Flashcards: target-profit formulas"]},
+  {date:"2026-06-12",topic:"Decision Analysis — Margin of Safety & Recap",tasks:["30 MCQs: margin of safety & operating leverage","Weekly recap quiz: 20 mixed CVP questions","Log weak spots for the week","Formula drill: MOS, degree of operating leverage"]},
+ ]},
+ {phase:1,days:[
+  {date:"2026-06-15",topic:"Relevant Costs & Sunk Costs",tasks:["Re-read relevant-costing notes","40 MCQs: relevant vs. sunk/irrelevant costs","Review wrong answers","Flashcards: relevant-cost terminology"]},
+  {date:"2026-06-16",topic:"Make-or-Buy Decisions",tasks:["40 MCQs: make-or-buy / outsourcing","Work 5 make-or-buy problems incl. opportunity cost","Review wrong answers"]},
+  {date:"2026-06-17",topic:"Special Orders & Sell-or-Process-Further",tasks:["40 MCQs: special-order pricing & sell-or-process-further","Identify the relevant costs in each scenario","Review wrong answers"]},
+  {date:"2026-06-18",topic:"Pricing & Theory of Constraints",tasks:["40 MCQs: pricing decisions, TOC, throughput","Practice CM-per-constrained-unit ranking","Review wrong answers"]},
+  {date:"2026-06-19",topic:"Decision Analysis — Full Review",tasks:["50 mixed MCQs across all Decision Analysis subtopics","Target ≥70% — re-study any weak subtopic","Update master formula sheet"]},
+ ]},
+ {phase:1,days:[
+  {date:"2026-06-22",topic:"FSA — Liquidity Ratios",tasks:["Re-read ratio-analysis notes","40 MCQs: current, quick, cash ratios & working capital","Review wrong answers","Flashcards: liquidity formulas"]},
+  {date:"2026-06-23",topic:"FSA — Solvency & Leverage",tasks:["40 MCQs: debt-to-equity, debt-to-assets, interest coverage","Review wrong answers","Formula drill: leverage ratios"]},
+  {date:"2026-06-24",topic:"FSA — Activity / Efficiency Ratios",tasks:["40 MCQs: inventory/AR/AP turnover, DSO, DPO, cash conversion cycle","Review wrong answers"]},
+  {date:"2026-06-25",topic:"FSA — Profitability & DuPont",tasks:["40 MCQs: margins, ROA, ROE, DuPont decomposition","Work 3 DuPont problems (3-step & 5-step)","Review wrong answers"]},
+  {date:"2026-06-26",topic:"FSA — Market Ratios & Quality of Earnings",tasks:["30 MCQs: EPS, P/E, market ratios","Study quality of earnings & off-balance-sheet items","20 mixed FSA recap questions","Update formula sheet"]},
+ ]},
+ {phase:1,days:[
+  {date:"2026-06-29",topic:"Corp Finance — Cost of Capital",tasks:["Re-read cost-of-capital notes","40 MCQs: cost of debt, preferred, equity (CAPM, DDM)","Review wrong answers","Flashcards: CAPM & cost of equity"]},
+  {date:"2026-06-30",topic:"Corp Finance — WACC",tasks:["40 MCQs: WACC computation","Work 5 WACC problems with tax shield","Review wrong answers","Formula drill: WACC"]},
+  {date:"2026-07-01",topic:"Corp Finance — Capital Structure & Leverage",tasks:["40 MCQs: capital structure, M&M theory, financial leverage","Review wrong answers"]},
+  {date:"2026-07-02",topic:"Corp Finance — Working Capital Management",tasks:["40 MCQs: cash, receivables, inventory, payables management","Link back to cash conversion cycle from FSA","Review wrong answers"]},
+  {date:"2026-07-03",topic:"Corp Finance — Dividends, Raising Capital & Recap",tasks:["30 MCQs: dividend policy, financing instruments, derivatives basics","20 mixed Corp Finance recap","Update formula sheet"]},
+ ]},
+ {phase:1,days:[
+  {date:"2026-07-06",topic:"Investment Decisions — NPV",tasks:["Re-read capital-budgeting notes","40 MCQs: NPV, discounting, relevant cash flows","Work 5 NPV problems incl. depreciation tax shield","Review wrong answers"]},
+  {date:"2026-07-07",topic:"Investment Decisions — IRR, Payback, MIRR",tasks:["40 MCQs: IRR, payback, discounted payback, MIRR, profitability index","Flashcards: ranking methods & their pitfalls","Review wrong answers"]},
+  {date:"2026-07-08",topic:"Investment Decisions — Risk & Real Options",tasks:["30 MCQs: sensitivity, scenario, real options, capital rationing","Review wrong answers"]},
+  {date:"2026-07-09",topic:"Risk Management",tasks:["Re-read enterprise risk management (ERM) notes","40 MCQs: ERM, types of risk, hedging, Value at Risk","Review wrong answers"]},
+  {date:"2026-07-10",topic:"Professional Ethics",tasks:["Re-read IMA Statement of Ethical Professional Practice","40 MCQs: ethics, fraud, governance","Memorize the 4 standards (Competence, Confidentiality, Integrity, Credibility) + resolution steps"]},
+ ]},
+ {phase:2,days:[
+  {date:"2026-07-13",topic:"Mixed Practice — establish baseline",tasks:["50 mixed MCQs (all 6 topics)","Log accuracy by topic in a tracker","Review every wrong answer"]},
+  {date:"2026-07-14",topic:"Mixed Practice + weakest topic",tasks:["50 mixed MCQs","Re-study the lowest-scoring topic from yesterday","Review wrong answers"]},
+  {date:"2026-07-15",topic:"Mixed Practice",tasks:["50 mixed MCQs","Review all wrong answers carefully","Update topic accuracy tracker"]},
+  {date:"2026-07-16",topic:"Mixed Practice + targeted drill",tasks:["50 mixed MCQs","Targeted drill on your 2 weakest topics","Review wrong answers"]},
+  {date:"2026-07-17",topic:"Mixed Practice — weekly review",tasks:["50 mixed MCQs","Weekly accuracy review — flag every topic below 70%","Plan next week's re-study around those"]},
+ ]},
+ {phase:2,days:[
+  {date:"2026-07-20",topic:"Weak-area deep dive #1",tasks:["50 mixed MCQs","Deep re-study of your weakest topic","Review wrong answers"]},
+  {date:"2026-07-21",topic:"Weak-area deep dive #2",tasks:["50 mixed MCQs","Deep re-study of your 2nd weakest topic","Review wrong answers"]},
+  {date:"2026-07-22",topic:"Mixed Practice",tasks:["50 mixed MCQs","Review wrong answers","Confirm weak topics are improving"]},
+  {date:"2026-07-23",topic:"Formula consolidation",tasks:["50 mixed MCQs","Full pass through the master formula sheet","Flashcards: any formula you hesitated on"]},
+  {date:"2026-07-24",topic:"Timed mixed set",tasks:["60 mixed MCQs — timed","Target ≥72% overall","Review wrong answers"]},
+ ]},
+ {phase:2,days:[
+  {date:"2026-07-27",topic:"CBQ Onboarding",tasks:["Read a CBQ-format guide (item types: drag-drop, fill-in-blank, calculation, select-from-list)","Do 1 CBQ untimed to learn the interface","Practice: scan the sub-questions BEFORE reading the scenario"]},
+  {date:"2026-07-28",topic:"CBQ practice + MCQs",tasks:["1 CBQ (untimed) + 40 mixed MCQs","Practice extracting only the relevant data from exhibits","Review CBQ answers vs. solution"]},
+  {date:"2026-07-29",topic:"CBQ — Decision/Investment focus",tasks:["1 CBQ (Decision Analysis / Investment) + 40 MCQs","Show all calculation work step-by-step","Review wrong items"]},
+  {date:"2026-07-30",topic:"CBQ — FSA focus",tasks:["1 CBQ (FSA) + 40 MCQs","Practice computing ratios directly from given statements","Review wrong items"]},
+  {date:"2026-07-31",topic:"CBQ — Corp Finance focus",tasks:["1 CBQ (Corp Finance) + 40 MCQs","Compare your CBQ responses against the solutions","Note any item type that feels shaky"]},
+ ]},
+ {phase:2,days:[
+  {date:"2026-08-03",topic:"CBQ — timed (30 min)",tasks:["1 timed CBQ (30 min) + 40 MCQs","Review wrong items","Track time per item type"]},
+  {date:"2026-08-04",topic:"CBQ — weak item type",tasks:["1 timed CBQ + 40 MCQs","Focus drilling on your weakest CBQ item type","Review wrong items"]},
+  {date:"2026-08-05",topic:"CBQ — back-to-back",tasks:["2 CBQs back-to-back (60 min total)","Practice the 30-min-per-CBQ time budget","Full review of both"]},
+  {date:"2026-08-06",topic:"CBQ + MCQ volume",tasks:["1 timed CBQ + 50 MCQs","Review wrong answers","Update accuracy tracker"]},
+  {date:"2026-08-07",topic:"CBQ — confidence check",tasks:["2 CBQs (60 min) + accuracy review","Confirm you're comfortable with ALL four item types","List anything to revisit before mocks"]},
+ ]},
+ {phase:3,days:[
+  {date:"2026-08-10",topic:"FULL MOCK #1",tasks:["Full mock — 100 MCQ + 2 CBQ, timed (~3 hrs)","No pausing, no lookups — real conditions","Record overall score"]},
+  {date:"2026-08-11",topic:"Review Mock #1",tasks:["Log every wrong answer by topic","Redo all missed CBQ items","Identify top 3 weak topics"]},
+  {date:"2026-08-12",topic:"Re-study Mock #1 gaps",tasks:["Targeted re-study of Mock #1 weak topics","30 MCQs on those topics","Flashcards on missed formulas"]},
+  {date:"2026-08-13",topic:"FULL MOCK #2",tasks:["Full mock — 100 MCQ + 2 CBQ, timed","Real conditions","Record overall score"]},
+  {date:"2026-08-14",topic:"Review Mock #2",tasks:["Log wrong answers by topic","Compare topic accuracy vs. Mock #1","Redo missed CBQ items"]},
+ ]},
+ {phase:3,days:[
+  {date:"2026-08-17",topic:"FULL MOCK #3",tasks:["Full mock — 100 MCQ + 2 CBQ, timed","Real conditions","Record overall score"]},
+  {date:"2026-08-18",topic:"Review Mock #3",tasks:["Log wrong answers by topic","Redo missed CBQ items","Note recurring mistake patterns"]},
+  {date:"2026-08-19",topic:"Re-study weak topics",tasks:["Targeted re-study of persistent weak topics","40 MCQs on those topics","Review wrong answers"]},
+  {date:"2026-08-20",topic:"FULL MOCK #4",tasks:["Full mock — 100 MCQ + 2 CBQ, timed","Real conditions","Record overall score"]},
+  {date:"2026-08-21",topic:"Review Mock #4 + formulas",tasks:["Log wrong answers by topic","Full pass through the master formula sheet","Redo missed CBQ items"]},
+ ]},
+ {phase:3,days:[
+  {date:"2026-08-24",topic:"FULL MOCK #5",tasks:["Full mock — 100 MCQ + 2 CBQ, timed","Real conditions","Record overall score"]},
+  {date:"2026-08-25",topic:"Review Mock #5",tasks:["Log wrong answers by topic","Final weak-topic drill","Redo missed CBQ items"]},
+  {date:"2026-08-26",topic:"FULL MOCK #6",tasks:["Full mock — 100 MCQ + 2 CBQ, timed","Target ≥75% overall","Record overall score"]},
+  {date:"2026-08-27",topic:"Review Mock #6",tasks:["Log wrong answers by topic","Redo any shaky CBQ item types","Confirm steady ≥75% across mocks"]},
+  {date:"2026-08-28",topic:"Light practice + formula recall",tasks:["30 light mixed MCQs","Full formula-sheet recall (write from memory)","Review ethics 4 standards"]},
+ ]},
+ {phase:3,days:[
+  {date:"2026-08-31",topic:"Taper — formulas & ethics",tasks:["Light review of master formula sheet","Recite the IMA ethics standards & resolution steps","Keep it short — protect your energy"]},
+  {date:"2026-09-01",topic:"Taper — weakest topic skim",tasks:["Skim notes on your single weakest topic","20 confidence MCQs (easy)","Stop early — rest"]},
+  {date:"2026-09-02",topic:"Taper — CBQ tactics",tasks:["Review CBQ tactics & time strategy (sub-questions first, 30 min/CBQ)","1 relaxed CBQ","No new material"]},
+  {date:"2026-09-03",topic:"Final recall + logistics",tasks:["Final formula recall pass","Logistics check: ID, Prometric appointment, route & timing","Sleep early"]},
+  {date:"2026-09-04",topic:"REST before exam",tasks:["No real studying — light formula skim only","Pack everything for exam day","Relax & sleep well"]},
+ ]},
+];
+
+const PHASE_NAMES={1:"Phase 1 · Rebuild & Solidify",2:"Phase 2 · Integration + CBQ",3:"Phase 3 · Exam Simulation"};
+
+/* flatten into a date->day map */
+const DAYMAP={};
+let TOTAL_TASKS=0;
+WEEKS.forEach(w=>w.days.forEach(d=>{d.phase=w.phase;DAYMAP[d.date]=d;TOTAL_TASKS+=d.tasks.length;}));
+
+const LS="cma2_progress_v1";
+function loadState(){try{return JSON.parse(localStorage.getItem(LS))||{};}catch(e){return {};}}
+function saveState(s){localStorage.setItem(LS,JSON.stringify(s));}
+let STATE=loadState();
+
+function taskKey(date,i){return date+"#"+i;}
+function dayCheckedCount(d){let c=0;d.tasks.forEach((_,i)=>{if(STATE[taskKey(d.date,i)])c++;});return c;}
+
+/* ---------- render months ---------- */
+const MONTHS=[{y:2026,m:5,name:"June 2026"},{y:2026,m:6,name:"July 2026"},
+              {y:2026,m:7,name:"August 2026"},{y:2026,m:8,name:"September 2026"}];
+const WD=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+function iso(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");}
+
+function renderMonths(){
+  const host=document.getElementById("months");
+  host.innerHTML="";
+  MONTHS.forEach(M=>{
+    const wrap=document.createElement("div");wrap.className="month";
+    wrap.innerHTML="<h2>"+M.name+"</h2>";
+    const grid=document.createElement("div");grid.className="grid";
+    WD.forEach(w=>{const h=document.createElement("div");h.className="wd";h.textContent=w;grid.appendChild(h);});
+    const first=new Date(M.y,M.m,1);
+    let lead=(first.getDay()+6)%7; // Mon=0
+    const dim=new Date(M.y,M.m+1,0).getDate();
+    for(let i=0;i<lead;i++){const e=document.createElement("div");e.className="cell empty";grid.appendChild(e);}
+    for(let d=1;d<=dim;d++){
+      const date=iso(M.y,M.m,d);
+      const dow=new Date(M.y,M.m,d).getDay(); // 0 Sun .. 6 Sat
+      const cell=document.createElement("div");
+      const entry=DAYMAP[date];
+      if(entry){
+        const done=dayCheckedCount(entry), tot=entry.tasks.length;
+        cell.className="cell study p"+entry.phase+(done===tot?" complete":"");
+        cell.innerHTML='<div class="dnum">'+d+'</div>'+
+          '<div class="done">&#10003;</div>'+
+          '<div class="topic">'+entry.topic+'</div>'+
+          '<div class="mini"><span style="width:'+(tot?Math.round(done/tot*100):0)+'%"></span></div>';
+        cell.addEventListener("click",()=>openDay(date));
+      } else if(dow===0||dow===6){
+        cell.className="cell weekend";
+        cell.innerHTML='<div class="dnum">'+d+'</div>';
+      } else {
+        cell.className="cell";
+        cell.innerHTML='<div class="dnum">'+d+'</div>';
+      }
+      grid.appendChild(cell);
+    }
+    wrap.appendChild(grid);host.appendChild(wrap);
+  });
+}
+
+/* alias (avoid accidental non-ascii) */
+function openDay(date){
+  const d=DAYMAP[date];if(!d)return;
+  const modal=document.getElementById("modal");
+  const dt=new Date(date+"T00:00:00");
+  const pretty=dt.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+  let html='<div class="mphase" style="color:var(--p'+d.phase+')">'+PHASE_NAMES[d.phase]+'</div>'+
+           '<h3>'+d.topic+'</h3><div class="mdate">'+pretty+'</div>';
+  d.tasks.forEach((t,i)=>{
+    const k=taskKey(date,i),on=!!STATE[k];
+    html+='<div class="task'+(on?" checked":"")+'" data-k="'+k+'">'+
+      '<input type="checkbox" id="t'+i+'" '+(on?"checked":"")+'>'+
+      '<label for="t'+i+'">'+t+'</label></div>';
+  });
+  html+='<div class="mclose"><span class="mc-prog" id="mcProg"></span><button id="mDone">Close</button></div>';
+  modal.innerHTML=html;
+  modal.querySelectorAll(".task").forEach(row=>{
+    const cb=row.querySelector("input");
+    cb.addEventListener("change",()=>{
+      const k=row.getAttribute("data-k");
+      if(cb.checked)STATE[k]=1;else delete STATE[k];
+      row.classList.toggle("checked",cb.checked);
+      saveState(STATE);updateProgress();renderMonths();updateModalProg(date);
+    });
+  });
+  document.getElementById("mDone").addEventListener("click",closeOvl);
+  updateModalProg(date);
+  document.getElementById("ovl").classList.add("open");
+}
+
+function updateModalProg(date){
+  const d=DAYMAP[date];const el=document.getElementById("mcProg");if(!el)return;
+  const done=dayCheckedCount(d);el.textContent=done+" / "+d.tasks.length+" done";
+}
+function closeOvl(){document.getElementById("ovl").classList.remove("open");}
+document.getElementById("ovl").addEventListener("click",e=>{if(e.target.id==="ovl")closeOvl();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeOvl();});
+
+function updateProgress(){
+  let done=0;Object.keys(STATE).forEach(k=>{if(STATE[k])done++;});
+  if(done>TOTAL_TASKS)done=TOTAL_TASKS;
+  const pct=TOTAL_TASKS?Math.round(done/TOTAL_TASKS*100):0;
+  document.getElementById("progText").textContent=done+" of "+TOTAL_TASKS+" tasks complete";
+  document.getElementById("progPct").textContent=pct+"%";
+  document.getElementById("progFill").style.width=pct+"%";
+}
+
+document.getElementById("resetBtn").addEventListener("click",()=>{
+  if(confirm("Reset all study progress? This cannot be undone.")){
+    STATE={};saveState(STATE);updateProgress();renderMonths();
+  }
+});
+
+renderMonths();
+updateProgress();
+</script>
+</body>
+</html>
